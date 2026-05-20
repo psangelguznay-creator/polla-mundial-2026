@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Polla Mundialista 2026 - Predice los resultados del Mundial FIFA 2026">
+    <meta name="theme-color" content="#0a0e27">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Polla Mundial 2026">
+    
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%230a0e27' width='192' height='192'/><text x='50%' y='50%' font-size='100' fill='%2310b981' text-anchor='middle' dominant-baseline='central' font-family='Arial, sans-serif' font-weight='bold'>⚽</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%230a0e27' width='180' height='180'/><text x='50%' y='50%' font-size='90' fill='%2310b981' text-anchor='middle' dominant-baseline='central' font-family='Arial, sans-serif' font-weight='bold'>⚽</text></svg>">
+    
+    <title>Polla Mundialista 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0f1f2e 100%);
+            min-height: 100vh;
+        }
+        .grupo-header {
+            background: linear-gradient(to right, #059669, #06b6d4);
+        }
+        .btn-active {
+            background: linear-gradient(to right, #10b981, #06b6d4);
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+        }
+        .install-banner {
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp {
+            from {
+                transform: translateY(100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+    </style>
+    
+    <!-- Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-XXXXXXXXXX', {
+            'anonymize_ip': true,
+            'cookie_flags': 'SameSite=None;Secure'
+        });
+    </script>
+</head>
+<body class="text-white">
+    <div id="app"></div>
+
+    <!-- Banner de instalación -->
+    <div id="installBanner" class="fixed bottom-0 left-0 right-0 hidden install-banner bg-gradient-to-r from-emerald-600 to-cyan-600 p-4 shadow-2xl z-40">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <div class="flex-1">
+                <p className="font-bold">📱 Instalar Polla Mundialista 2026</p>
+                <p className="text-sm opacity-90">Acceso rápido desde tu pantalla de inicio</p>
+            </div>
+            <div class="flex gap-2">
+                <button id="installBtn" class="bg-white text-emerald-600 px-4 py-2 rounded font-bold hover:scale-105 transition">
+                    Instalar
+                </button>
+                <button id="dismissBtn" class="bg-black/30 px-4 py-2 rounded font-bold hover:bg-black/50 transition">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('service-worker.js')
+                .then(reg => console.log('✅ Service Worker registrado'))
+                .catch(err => console.log('Service Worker error:', err));
+        }
+
+        let deferredPrompt;
+        const installBanner = document.getElementById('installBanner');
+        const installBtn = document.getElementById('installBtn');
+        const dismissBtn = document.getElementById('dismissBtn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBanner.classList.remove('hidden');
+            
+            gtag('event', 'install_prompt_shown');
+        });
+
+        installBtn.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                gtag('event', 'app_installed', { outcome: outcome });
+                deferredPrompt = null;
+                installBanner.classList.add('hidden');
+            }
+        });
+
+        dismissBtn.addEventListener('click', () => {
+            installBanner.classList.add('hidden');
+            gtag('event', 'install_dismissed');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            gtag('event', 'app_installed_success');
+            console.log('✅ App instalada exitosamente');
+        });
+
+        // Track página visitada
+        gtag('event', 'page_view', {
+            'page_title': 'Polla Mundialista 2026',
+            'page_path': '/'
+        });
+    </script>
+
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+
+        function PolaMundial2026() {
+            const [fase, setFase] = useState('grupos');
+            const [resultados, setResultados] = useState(() => {
+                const saved = localStorage.getItem('pollaResultados');
+                return saved ? JSON.parse(saved) : {};
+            });
+
+            // Guardar resultados en localStorage
+            const guardarResultados = (nuevosResultados) => {
+                setResultados(nuevosResultados);
+                localStorage.setItem('pollaResultados', JSON.stringify(nuevosResultados));
+                gtag('event', 'resultado_ingresado', {
+                    'total_resultados': Object.keys(nuevosResultados).length
+                });
+            };
+
+            const grupos = {
+                A: ['México', 'Sudáfrica', 'Corea del Sur', 'República Checa'],
+                B: ['Canadá', 'Bosnia y Herzegovina', 'Catar', 'Suiza'],
+                C: ['Brasil', 'Marruecos', 'Haití', 'Escocia'],
+                D: ['Estados Unidos', 'Paraguay', 'Australia', 'Turquía'],
+                E: ['Alemania', 'Ecuador', 'Costa de Marfil', 'Curazao'],
+                F: ['Países Bajos', 'Japón', 'Túnez', 'Suecia'],
+                G: ['Bélgica', 'Egipto', 'Irán', 'Nueva Zelanda'],
+                H: ['España', 'Uruguay', 'Arabia Saudita', 'Cabo Verde'],
+                I: ['Francia', 'Senegal', 'Noruega', 'Irak'],
+                J: ['Argentina', 'Austria', 'Argelia', 'Jordania'],
+                K: ['Portugal', 'Colombia', 'Uzbekistán', 'República Democrática del Congo'],
+                L: ['Inglaterra', 'Croacia', 'Ghana', 'Panamá'],
+            };
+
+            const calcularTabla = () => {
+                const tablas = {};
+                
+                Object.entries(grupos).forEach(([grupo, equipos]) => {
+                    const tabla = equipos.map((equipo, idx) => ({
+                        nombre: equipo,
+                        id: `${grupo}-${idx}`,
+                        grupo,
+                        puntos: 0,
+                        gf: 0,
+                        gc: 0,
+                        partidos: 0,
+                        diferencia: 0,
+                    }));
+                    
+                    equipos.forEach((eq1, idx1) => {
+                        equipos.forEach((eq2, idx2) => {
+                            if (idx1 < idx2) {
+                                const key = `${grupo}-${idx1}-${idx2}`;
+                                if (resultados[key]) {
+                                    const [goles1, goles2] = resultados[key];
+                                    
+                                    tabla[idx1].gf += goles1;
+                                    tabla[idx1].gc += goles2;
+                                    tabla[idx1].partidos += 1;
+                                    
+                                    tabla[idx2].gf += goles2;
+                                    tabla[idx2].gc += goles1;
+                                    tabla[idx2].partidos += 1;
+                                    
+                                    if (goles1 > goles2) {
+                                        tabla[idx1].puntos += 3;
+                                    } else if (goles2 > goles1) {
+                                        tabla[idx2].puntos += 3;
+                                    } else {
+                                        tabla[idx1].puntos += 1;
+                                        tabla[idx2].puntos += 1;
+                                    }
+                                }
+                            }
+                        });
+                    });
+                    
+                    tabla.forEach(t => {
+                        t.diferencia = t.gf - t.gc;
+                    });
+                    
+                    tabla.sort((a, b) => {
+                        if (b.puntos !== a.puntos) return b.puntos - a.puntos;
+                        if (b.diferencia !== a.diferencia) return b.diferencia - a.diferencia;
+                        return b.gf - a.gf;
+                    });
+                    
+                    tablas[grupo] = tabla;
+                });
+                
+                return tablas;
+            };
+
+            const tablas = useMemo(() => calcularTabla(), [resultados]);
+
+            const dieciseisavos = [
+                { id: 'D1', equipo1: 'A1', equipo2: 'B2', desc: '1º Grupo A vs 2º Grupo B' },
+                { id: 'D2', equipo1: 'B1', equipo2: 'A2', desc: '1º Grupo B vs 2º Grupo A' },
+                { id: 'D3', equipo1: 'C1', equipo2: 'D2', desc: '1º Grupo C vs 2º Grupo D' },
+                { id: 'D4', equipo1: 'D1', equipo2: 'C2', desc: '1º Grupo D vs 2º Grupo C' },
+                { id: 'D5', equipo1: 'E1', equipo2: 'F2', desc: '1º Grupo E vs 2º Grupo F' },
+                { id: 'D6', equipo1: 'F1', equipo2: 'E2', desc: '1º Grupo F vs 2º Grupo E' },
+                { id: 'D7', equipo1: 'G1', equipo2: 'H2', desc: '1º Grupo G vs 2º Grupo H' },
+                { id: 'D8', equipo1: 'H1', equipo2: 'G2', desc: '1º Grupo H vs 2º Grupo G' },
+                { id: 'D9', equipo1: 'I1', equipo2: 'J2', desc: '1º Grupo I vs 2º Grupo J' },
+                { id: 'D10', equipo1: 'J1', equipo2: 'I2', desc: '1º Grupo J vs 2º Grupo I' },
+                { id: 'D11', equipo1: 'K1', equipo2: 'L2', desc: '1º Grupo K vs 2º Grupo L' },
+                { id: 'D12', equipo1: 'L1', equipo2: 'K2', desc: '1º Grupo L vs 2º Grupo K' },
+                { id: 'D13', equipo1: 'B1', equipo2: '3º', desc: '1º Grupo B vs Mejor 3º' },
+                { id: 'D14', equipo1: 'A1', equipo2: '3º', desc: '1º Grupo A vs Mejor 3º' },
+                { id: 'D15', equipo1: 'E1', equipo2: '3º', desc: '1º Grupo E vs Mejor 3º' },
+                { id: 'D16', equipo1: 'F1', equipo2: '3º', desc: '1º Grupo F vs Mejor 3º' },
+            ];
+
+            const octavos = [
+                { id: 'O1', gana1: 'D1', gana2: 'D13' },
+                { id: 'O2', gana1: 'D9', gana2: 'D14' },
+                { id: 'O3', gana1: 'D5', gana2: 'D15' },
+                { id: 'O4', gana1: 'D3', gana2: 'D11' },
+                { id: 'O5', gana1: 'D7', gana2: 'D16' },
+                { id: 'O6', gana1: 'D2', gana2: 'D12' },
+                { id: 'O7', gana1: 'D6', gana2: 'D10' },
+                { id: 'O8', gana1: 'D4', gana2: 'D8' },
+            ];
+
+            const getEquipoDieciseisavo = (ref) => {
+                if (ref === '3º') return 'Mejor 3º lugar';
+                const grupo = ref.slice(0, -1);
+                const pos = parseInt(ref.slice(-1)) - 1;
+                const tabla = tablas[grupo];
+                return tabla && tabla[pos] ? tabla[pos].nombre : 'Por definir';
+            };
+
+            const handleMarcador = (key, goles1, goles2) => {
+                guardarResultados({
+                    ...resultados,
+                    [key]: [goles1, goles2],
+                });
+            };
+
+            const limpiarDatos = () => {
+                if (window.confirm('¿Estás seguro de que deseas borrar todos los datos?')) {
+                    setResultados({});
+                    localStorage.removeItem('pollaResultados');
+                    gtag('event', 'datos_borrados');
+                }
+            };
+
+            return (
+                <div className="min-h-screen pb-20">
+                    {/* Header */}
+                    <div className="border-b border-emerald-500/30 sticky top-0 z-50 backdrop-blur-xl bg-black/40">
+                        <div className="max-w-7xl mx-auto px-4 py-5">
+                            <div className="flex items-center gap-3 mb-4">
+                                <h1 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-cyan-300">
+                                    POLLA MUNDIAL 2026
+                                </h1>
+                                <span className="text-xl text-emerald-300/70 ml-auto font-bold hidden sm:inline">USA • MÉXICO • CANADÁ</span>
+                            </div>
+                            
+                            <div className="flex gap-3 flex-wrap">
+                                {[
+                                    { id: 'grupos', label: '⚽ Grupos' },
+                                    { id: 'dieciseisavos', label: '🔥 16vos' },
+                                    { id: 'octavos', label: '🏆 Octavos' },
+                                ].map(btn => (
+                                    <button
+                                        key={btn.id}
+                                        onClick={() => {
+                                            setFase(btn.id);
+                                            gtag('event', 'cambio_fase', { fase: btn.id });
+                                        }}
+                                        className={`px-5 py-2.5 rounded-lg font-bold transition-all duration-300 ${
+                                            fase === btn.id
+                                                ? 'btn-active text-black scale-105'
+                                                : 'bg-slate-800/60 text-slate-200 hover:bg-slate-700/60 border border-slate-700'
+                                        }`}
+                                    >
+                                        {btn.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="max-w-7xl mx-auto px-4 py-8">
+                        {/* FASE DE GRUPOS */}
+                        {fase === 'grupos' && (
+                            <div>
+                                <h2 className="text-3xl font-black text-emerald-300 mb-8">📋 FASE DE GRUPOS</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {Object.entries(grupos).map(([grupoLetra, equipos]) => (
+                                        <div
+                                            key={grupoLetra}
+                                            className="bg-gradient-to-br from-slate-800/80 via-slate-900/50 to-black rounded-2xl border border-emerald-500/20 overflow-hidden shadow-2xl hover:border-emerald-500/40 transition-all duration-300"
+                                        >
+                                            <div className="grupo-header px-6 py-4">
+                                                <h2 className="text-3xl font-black text-white drop-shadow-lg">GRUPO {grupoLetra}</h2>
+                                            </div>
+
+                                            <div className="p-5 space-y-2 border-b border-slate-700/50">
+                                                {tablas[grupoLetra]?.map((equipo, idx) => (
+                                                    <div
+                                                        key={equipo.id}
+                                                        className={`p-3 rounded-lg border transition-all ${
+                                                            idx < 2
+                                                                ? 'bg-emerald-900/40 border-emerald-500/60 text-emerald-100'
+                                                                : 'bg-slate-700/30 border-slate-600/30 text-slate-300'
+                                                        }`}
+                                                    >
+                                                        <div className="flex justify-between items-center mb-1.5">
+                                                            <span className="font-bold text-sm">{idx + 1}. {equipo.nombre}</span>
+                                                            <span className="text-lg font-black text-emerald-300">{equipo.puntos}pts</span>
+                                                        </div>
+                                                        <div className="text-xs opacity-70 font-mono">
+                                                            {equipo.partidos}J | {equipo.gf}GF-{equipo.gc}GC | {equipo.diferencia > 0 ? '+' : ''}{equipo.diferencia}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+
+                                            <div className="px-5 py-4 space-y-3">
+                                                {equipos.map((eq1, idx1) =>
+                                                    equipos.map((eq2, idx2) =>
+                                                        idx1 < idx2 ? (
+                                                            <div key={`${grupoLetra}-${idx1}-${idx2}`} className="space-y-1.5">
+                                                                <div className="text-xs font-bold text-emerald-400/70 uppercase">
+                                                                    Jornada {Math.max(idx1 + idx2 - 1, 1)}
+                                                                </div>
+                                                                <div className="flex gap-2 items-center text-sm bg-slate-700/20 p-2.5 rounded-lg">
+                                                                    <span className="text-slate-300 font-semibold flex-1 truncate text-xs">{eq1}</span>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="0"
+                                                                        max="9"
+                                                                        value={resultados[`${grupoLetra}-${idx1}-${idx2}`]?.[0] ?? ''}
+                                                                        onChange={(e) =>
+                                                                            handleMarcador(
+                                                                                `${grupoLetra}-${idx1}-${idx2}`,
+                                                                                parseInt(e.target.value) || 0,
+                                                                                resultados[`${grupoLetra}-${idx1}-${idx2}`]?.[1] ?? 0
+                                                                            )
+                                                                        }
+                                                                        className="w-11 h-9 bg-emerald-900/50 text-white text-center rounded font-bold border border-emerald-500/40 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/50"
+                                                                    />
+                                                                    <span className="text-slate-500 font-bold">-</span>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="0"
+                                                                        max="9"
+                                                                        value={resultados[`${grupoLetra}-${idx1}-${idx2}`]?.[1] ?? ''}
+                                                                        onChange={(e) =>
+                                                                            handleMarcador(
+                                                                                `${grupoLetra}-${idx1}-${idx2}`,
+                                                                                resultados[`${grupoLetra}-${idx1}-${idx2}`]?.[0] ?? 0,
+                                                                                parseInt(e.target.value) || 0
+                                                                            )
+                                                                        }
+                                                                        className="w-11 h-9 bg-emerald-900/50 text-white text-center rounded font-bold border border-emerald-500/40 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/50"
+                                                                    />
+                                                                    <span className="text-slate-300 font-semibold flex-1 truncate text-right text-xs">{eq2}</span>
+                                                                </div>
+                                                            </div>
+                                                        ) : null
+                                                    )
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* DIECISEISAVOS */}
+                        {fase === 'dieciseisavos' && (
+                            <div>
+                                <div className="bg-gradient-to-r from-emerald-900/40 to-cyan-900/40 border border-emerald-500/30 rounded-xl p-6 mb-8">
+                                    <h2 className="text-2xl font-black text-emerald-300 mb-3">🔥 DIECISEISAVOS DE FINAL</h2>
+                                    <p className="text-slate-400 text-sm">
+                                        💡 Se clasifican: 1º y 2º de cada grupo (24 equipos) + 8 mejores 3º lugares = 32 equipos
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    {dieciseisavos.map((partido) => (
+                                        <div
+                                            key={partido.id}
+                                            className="bg-gradient-to-br from-slate-800/60 to-slate-900/40 rounded-lg border border-emerald-500/20 p-4 hover:border-emerald-500/40 hover:shadow-lg hover:shadow-emerald-500/10 transition-all"
+                                        >
+                                            <div className="space-y-3">
+                                                <div className="text-xs font-bold text-emerald-400 uppercase bg-emerald-900/30 px-3 py-1 rounded w-fit">
+                                                    {partido.id}
+                                                </div>
+                                                
+                                                <div className="text-xs text-slate-400 font-semibold px-1">
+                                                    {partido.desc}
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <div className="flex gap-2 items-center text-white bg-slate-700/40 p-2.5 rounded">
+                                                        <span className="flex-1 truncate font-bold text-sm">
+                                                            {getEquipoDieciseisavo(partido.equipo1)}
+                                                        </span>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            max="9"
+                                                            value={resultados[`dieciseisavo-${partido.id}`]?.[0] ?? ''}
+                                                            onChange={(e) =>
+                                                                handleMarcador(`dieciseisavo-${partido.id}`, parseInt(e.target.value) || 0, resultados[`dieciseisavo-${partido.id}`]?.[1] ?? 0)
+                                                            }
+                                                            className="w-10 h-8 bg-emerald-900/50 text-white text-center rounded font-bold border border-emerald-500/40 focus:outline-none focus:border-emerald-400"
+                                                        />
+                                                    </div>
+                                                    <div className="text-center text-slate-500 text-xs font-bold">VS</div>
+                                                    <div className="flex gap-2 items-center text-white bg-slate-700/40 p-2.5 rounded">
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            max="9"
+                                                            value={resultados[`dieciseisavo-${partido.id}`]?.[1] ?? ''}
+                                                            onChange={(e) =>
+                                                                handleMarcador(`dieciseisavo-${partido.id}`, resultados[`dieciseisavo-${partido.id}`]?.[0] ?? 0, parseInt(e.target.value) || 0)
+                                                            }
+                                                            className="w-10 h-8 bg-emerald-900/50 text-white text-center rounded font-bold border border-emerald-500/40 focus:outline-none focus:border-emerald-400"
+                                                        />
+                                                        <span className="flex-1 text-right truncate font-bold text-sm">
+                                                            {getEquipoDieciseisavo(partido.equipo2)}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* OCTAVOS */}
+                        {fase === 'octavos' && (
+                            <div>
+                                <h2 className="text-2xl font-black text-emerald-300 mb-8">🏆 OCTAVOS DE FINAL</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    {octavos.map((partido) => (
+                                        <div
+                                            key={partido.id}
+                                            className="bg-gradient-to-br from-slate-800/60 to-slate-900/40 rounded-lg border border-emerald-500/20 p-4 hover:border-emerald-500/40 transition-all"
+                                        >
+                                            <div className="space-y-3">
+                                                <div className="text-xs font-bold text-emerald-400 uppercase bg-emerald-900/30 px-3 py-1 rounded w-fit">
+                                                    {partido.id}
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <div className="flex gap-2 items-center text-white bg-slate-700/40 p-2.5 rounded">
+                                                        <span className="flex-1 truncate font-bold text-sm">
+                                                            Ganador {partido.gana1}
+                                                        </span>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            max="9"
+                                                            value={resultados[`octavo-${partido.id}`]?.[0] ?? ''}
+                                                            onChange={(e) =>
+                                                                handleMarcador(`octavo-${partido.id}`, parseInt(e.target.value) || 0, resultados[`octavo-${partido.id}`]?.[1] ?? 0)
+                                                            }
+                                                            className="w-10 h-8 bg-emerald-900/50 text-white text-center rounded font-bold border border-emerald-500/40 focus:outline-none focus:border-emerald-400"
+                                                        />
+                                                    </div>
+                                                    <div className="text-center text-slate-500 text-xs font-bold">VS</div>
+                                                    <div className="flex gap-2 items-center text-white bg-slate-700/40 p-2.5 rounded">
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            max="9"
+                                                            value={resultados[`octavo-${partido.id}`]?.[1] ?? ''}
+                                                            onChange={(e) =>
+                                                                handleMarcador(`octavo-${partido.id}`, resultados[`octavo-${partido.id}`]?.[0] ?? 0, parseInt(e.target.value) || 0)
+                                                            }
+                                                            className="w-10 h-8 bg-emerald-900/50 text-white text-center rounded font-bold border border-emerald-500/40 focus:outline-none focus:border-emerald-400"
+                                                        />
+                                                        <span className="flex-1 text-right truncate font-bold text-sm">
+                                                            Ganador {partido.gana2}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Footer */}
+                    <div className="border-t border-slate-700/30 mt-16 py-8 text-center">
+                        <p className="text-slate-500 text-sm mb-4">⚽ Copa Mundial de la FIFA 2026 | 11 de junio - 19 de julio | Estados Unidos • México • Canadá</p>
+                        <div className="flex items-center justify-center gap-2 mb-4">
+                            <span className="text-slate-600 text-xs">Creado por</span>
+                            <a 
+                                href="https://twitter.com/anguelito1987" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="text-emerald-400 font-bold text-sm hover:text-emerald-300 transition-colors"
+                                onClick={() => gtag('event', 'click_twitter_link')}
+                            >
+                                𝕏 @anguelito1987
+                            </a>
+                        </div>
+                        <button
+                            onClick={limpiarDatos}
+                            className="text-slate-500 hover:text-red-400 text-xs transition-colors"
+                        >
+                            🗑️ Limpiar datos
+                        </button>
+                    </div>
+
+                    {/* Marca de agua flotante */}
+                    <div className="fixed bottom-4 right-4 text-xs text-emerald-500/40 pointer-events-none font-bold">
+                        @anguelito1987
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('app')).render(<PolaMundial2026 />);
+    </script>
+</body>
+</html>
